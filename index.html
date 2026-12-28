@@ -53,6 +53,16 @@
   [data-level="mid"]  { color: var(--mid); }
   [data-level="bad"]  { color: var(--bad); }
 
+  /* 語音字幕：與語音同步顯示一行建議 */
+  #caption {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    top: calc(env(safe-area-inset-top) + clamp(90px, 22vmin, 136px));
+    width: max-content; max-width: min(90vw, 640px); padding: .45em 1em; border-radius: 12px;
+    background: rgba(11, 15, 20, .84); color: var(--text);
+    font-size: clamp(17px, 4.8vmin, 26px); font-weight: 700; line-height: 1.35; text-align: center;
+    pointer-events: none;
+  }
+
   #hint {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     max-width: 86vw; padding: .7em 1.2em; border-radius: 14px;
@@ -66,31 +76,39 @@
     width: min(72vw, 320px); border-radius: 14px; background: var(--panel);
     -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
     font-size: clamp(12px, 3.3vmin, 14px);
+    /* 名稱欄依最長的項目名稱自動調整寬度（中英文長度不同） */
+    display: grid; grid-template-columns: auto minmax(36px, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 6px;
   }
-  #breakdown li { display: grid; grid-template-columns: 6.4em 1fr 3.4em; align-items: center; gap: 8px; padding: 3px 0; }
+  #breakdown li { display: contents; }
   #breakdown .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .16); overflow: hidden; }
   #breakdown .bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: currentColor; transition: width .25s; }
   #breakdown .pts { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-  #switch {
-    position: absolute; right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 14px);
-    width: 56px; height: 56px; border-radius: 50%; background: var(--panel);
+  /* 右下角按鈕：語言、靜音、切換鏡頭（直向排列，避免擋到評分明細） */
+  #controls {
+    position: absolute; z-index: 3;
+    right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 14px);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .ctl {
+    width: 48px; height: 48px; border-radius: 50%; background: var(--panel);
     -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
     display: grid; place-items: center;
   }
-  #switch svg { width: 28px; height: 28px; }
-  #switch:active { transform: scale(.94); }
+  .ctl svg { width: 26px; height: 26px; }
+  .ctl:active { transform: scale(.94); }
+  #lang { font-size: 16px; font-weight: 800; }
+  #mute[data-on="1"] .off, #mute:not([data-on="1"]) .on { display: none; }
 
   #status {
-    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
     padding: 24px; background: rgba(11, 15, 20, .78); text-align: center; font-size: clamp(16px, 4.4vmin, 22px);
   }
   #status p { margin: 0; }
-  #statusBtn { padding: .6em 1.6em; border-radius: 999px; background: var(--good); color: #04130c; font-weight: 700; }
+  #statusBtn { padding: .6em 1.8em; border-radius: 999px; background: var(--good); color: #04130c; font-weight: 700; font-size: 1.15em; }
 
   @media (orientation: landscape) and (max-height: 480px) {
-    #breakdown { width: min(44vw, 300px); padding: 6px 10px; }
-    #breakdown li { padding: 1px 0; }
+    #breakdown { width: min(44vw, 300px); padding: 6px 10px; row-gap: 3px; }
     #score { font-size: clamp(36px, 16vh, 72px); }
   }
 </style>
@@ -103,18 +121,30 @@
 
   <header id="top">
     <div id="pose" aria-live="polite">—</div>
-    <button id="score" hidden aria-label="姿勢評分"></button>
+    <button id="score" hidden></button>
   </header>
 
+  <div id="caption" aria-live="polite" hidden></div>
   <div id="hint" role="status" hidden></div>
   <ul id="breakdown" hidden></ul>
 
-  <button id="switch" aria-label="切換鏡頭" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><path d="M9.5 13.5a2.8 2.8 0 0 1 4.8-1.6M14.5 13.5a2.8 2.8 0 0 1-4.8 1.6"/>
-      <path d="M14.6 10.6v1.5h-1.5M9.4 16.4v-1.5h1.5"/>
-    </svg>
-  </button>
+  <div id="controls">
+    <button id="lang" class="ctl"></button>
+    <button id="mute" class="ctl" hidden>
+      <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>
+      </svg>
+      <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>
+      </svg>
+    </button>
+    <button id="switch" class="ctl" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><path d="M9.5 13.5a2.8 2.8 0 0 1 4.8-1.6M14.5 13.5a2.8 2.8 0 0 1-4.8 1.6"/>
+        <path d="M14.6 10.6v1.5h-1.5M9.4 16.4v-1.5h1.5"/>
+      </svg>
+    </button>
+  </div>
 
   <div id="status"><p id="statusText">載入中…</p><button id="statusBtn" hidden></button></div>
 </main>
@@ -145,7 +175,135 @@ const HINT_DELAY_MS = 500;      // 關節不完整持續超過此時間才提示
 const ANGLES_USE_3D = false;    // 第一階段角度只用 X、Y；改 true 則用 MediaPipe 的 3D 世界座標
 const MIN_FRONTAL_RATIO = 0.4;  // 肩寬 ÷ 軀幹長低於此值 = 沒有正面面向鏡頭（正面約 0.6~0.7），不評分
 
-const POSE_NAMES = { spike: '扣球', serve: '發球', set: '托球', receive: '接球', idle: '非排球姿勢' };
+// 語音建議：一次只說一件事，並限制說話頻率
+const CUE_HOLD_MS = 1500;       // 同一個狀況持續 1.5 秒以上才說
+const CUE_GAP_MS = 4000;        // 兩句之間至少間隔 4 秒
+const REPEAT_MS = { problem: 6000, advice: 8000, praise: 10000 };  // 同一句的最短重複間隔
+const PRAISE_SCORE = 0.85;      // 總分 ≥ 85 → 稱讚
+const MIN_ADVICE_LOSS = 3;      // 扣分最多的項目扣不到 3 分 → 視為都很好，改為稱讚
+const CAPTION_MS = 3500;        // 字幕顯示時間
+const SPEECH_RATE = 0.95;       // 語速（1 = 正常）
+const SILENT_BUSY_MS = 2000;    // 靜音或沒有語音時，每句字幕至少佔用的時間
+const MAX_SPEECH_MS = 8000;     // 瀏覽器沒有回報唸完時的保險時間
+// 依序尋找的語音；香港語音多為粵語，放在最後
+const VOICE_LANGS = {
+  zh: ['zh-tw', 'cmn-hant-tw', 'zh-cn', 'cmn-hans-cn', 'zh-hk'],
+  en: ['en-us', 'en-gb', 'en-au', 'en-ca'],
+};
+
+// =====================================================================
+// 中英文文字（預設繁體中文；選擇的語言會記在這支手機上）
+//   語音與字幕使用同一句文字。句子不分左右手，避免自拍鏡頭的鏡像造成混淆。
+// =====================================================================
+const TEXT = {
+  zh: {
+    'title': '排球姿勢評分',
+    'lang.button': 'EN',
+    'aria.lang': 'Switch to English',
+    'aria.switch': '切換鏡頭',
+    'aria.score': '姿勢評分，點一下顯示或隱藏明細',
+    'aria.mute': '靜音',
+    'aria.unmute': '開啟語音',
+    'status.loading': '載入中…',
+    'status.loadingModel': '載入模型…',
+    'status.camera': '啟動攝影機…',
+    'btn.start': '開始',
+    'btn.retry': '重試',
+    'err.ort': '無法載入 ONNX Runtime，請確認網路連線',
+    'err.mediapipe': '無法載入 MediaPipe，請確認網路連線',
+    'err.meta': '找不到 pose_meta.json，請確認檔案已上傳',
+    'err.onnx': '找不到 pose_classifier.onnx，請確認檔案已上傳',
+    'err.spec': '模型與網頁的特徵規格不一致，請重新訓練',
+    'err.selftest': '特徵或模型自我檢查未通過，請重新訓練',
+    'err.https': '需以 HTTPS 或 localhost 開啟才能使用攝影機',
+    'err.denied': '請允許使用攝影機',
+    'err.camera': '無法開啟攝影機',
+    'err.generic': '發生錯誤，請重新整理',
+    'hint.noPerson': '請站到鏡頭前',
+    'hint.back': '請後退，讓全身入鏡',
+    'hint.head': '請讓頭部入鏡',
+    'hint.hands': '請讓雙手清楚入鏡',
+    'hint.adjust': '請調整位置，讓全身入鏡',
+    'hint.front': '請正面面向鏡頭',
+    'pose.spike': '扣球',
+    'pose.serve': '發球',
+    'pose.set': '托球',
+    'pose.receive': '接球',
+    'pose.idle': '非排球姿勢',
+    'item.wristHip': '手腕靠近髖部',
+    'item.handGap': '雙手間距',
+    'item.elbow': '手肘角度',
+    'item.level': '雙手等高',
+    'item.center': '雙手置中',
+    'item.wristLow': '手腕低於手肘',
+    'item.torso': '軀幹直立',
+    'adv.wristHip.high': '手臂放低，靠近腰部',
+    'adv.handGap.low': '雙手再分開一點',
+    'adv.handGap.high': '雙手靠近，約一顆球寬',
+    'adv.elbow.low': '手肘打直',
+    'adv.level.high': '雙手保持一樣高',
+    'adv.center.high': '雙手移到身體正前方',
+    'adv.wristLow.low': '手腕放低，低於手肘',
+    'adv.torso.high': '身體不要往旁邊歪',
+    'praise': '很好，保持住',
+  },
+  en: {
+    'title': 'Volleyball Pose Score',
+    'lang.button': '中',
+    'aria.lang': '切換為中文',
+    'aria.switch': 'Switch camera',
+    'aria.score': 'Pose score, tap to show or hide details',
+    'aria.mute': 'Mute voice',
+    'aria.unmute': 'Turn voice on',
+    'status.loading': 'Loading…',
+    'status.loadingModel': 'Loading models…',
+    'status.camera': 'Starting camera…',
+    'btn.start': 'Start',
+    'btn.retry': 'Retry',
+    'err.ort': 'Could not load ONNX Runtime. Check your internet connection.',
+    'err.mediapipe': 'Could not load MediaPipe. Check your internet connection.',
+    'err.meta': 'pose_meta.json not found. Make sure it was uploaded.',
+    'err.onnx': 'pose_classifier.onnx not found. Make sure it was uploaded.',
+    'err.spec': 'The model does not match this page. Please retrain.',
+    'err.selftest': 'Model self-check failed. Please retrain.',
+    'err.https': 'Open this page over HTTPS or localhost to use the camera.',
+    'err.denied': 'Please allow camera access.',
+    'err.camera': 'Could not open the camera.',
+    'err.generic': 'Something went wrong. Please reload.',
+    'hint.noPerson': 'Step in front of the camera',
+    'hint.back': 'Step back so your whole body is in view',
+    'hint.head': 'Keep your head in view',
+    'hint.hands': 'Keep both hands in view',
+    'hint.adjust': 'Move so your whole body is in view',
+    'hint.front': 'Face the camera',
+    'pose.spike': 'Spike',
+    'pose.serve': 'Serve',
+    'pose.set': 'Set',
+    'pose.receive': 'Receive',
+    'pose.idle': 'Not volleyball',
+    'item.wristHip': 'Wrists at hips',
+    'item.handGap': 'Hand gap',
+    'item.elbow': 'Straight elbows',
+    'item.level': 'Level hands',
+    'item.center': 'Centered hands',
+    'item.wristLow': 'Wrists low',
+    'item.torso': 'Upright body',
+    'adv.wristHip.high': 'Lower your arms toward your hips',
+    'adv.handGap.low': 'Move your hands a little apart',
+    'adv.handGap.high': 'Bring your hands closer, one ball apart',
+    'adv.elbow.low': 'Straighten your elbows',
+    'adv.level.high': 'Keep both hands level',
+    'adv.center.high': 'Center your hands in front of you',
+    'adv.wristLow.low': 'Keep your wrists below your elbows',
+    'adv.torso.high': "Don't lean to the side",
+    'praise': 'Great, hold it',
+  },
+};
+
+const LANG_KEY = 'volleyballPose.lang';
+let lang = 'zh';
+try { if (localStorage.getItem(LANG_KEY) === 'en') lang = 'en'; } catch { /* 無法使用 localStorage 時維持預設 */ }
+const tr = key => TEXT[lang][key] ?? TEXT.zh[key] ?? key;
 
 // =====================================================================
 // 特徵規格 ―― 必須與 train_pose_classifier.py 的「特徵規格」區塊完全一致
@@ -189,7 +347,7 @@ const MIN_SCALE_PX = 1e-6;
 const SLOT = Object.fromEntries(LANDMARKS.map(([name], i) => [name, i]));   // 名稱 → 13 點中的位置
 const IDX = Object.fromEntries(LANDMARKS);                                  // 名稱 → MediaPipe 編號
 const FEATURE_NAMES = [
-  ...LANDMARKS.flatMap(([name]) => [`${name}_x`, `${name}_y`]),
+  ...LANDMARKS.flatMap(([name]) => [`namex`,`{name}_y`]),
   ...DISTANCE_PAIRS.map(([a, b]) => `dist_${a}__${b}`),
 ];
 
@@ -248,30 +406,42 @@ function missingLandmarks(lm) {
 // 姿勢評分規則（與分類分開；只有確認姿勢類別後才計算）
 //   band = [0 分下限, 滿分下限, 滿分上限, 0 分上限]
 //   量測值落在滿分區間 → 該項滿分；往外線性扣分，到 0 分界線為 0 分。
+//   advice = 量測值「太小(low)」或「太大(high)」時要說的句子（文字在 TEXT 表）。
+//   項目名稱在 TEXT 表的 item.<key>。
 //   長度一律以「肩寬」為單位（正面視角下肩寬最穩定），角度單位為度。
 //   以下數值為初始設定，請依實際拍攝結果校正。
 // =====================================================================
 const RECEIVE_RULES = [
   // 手腕到同側髖部的距離 ÷ 肩寬
-  { key: 'wristHip', label: '手腕靠近髖部', weight: 25, band: [-Infinity, -Infinity, 0.6, 1.5] },
+  { key: 'wristHip', weight: 25, band: [-Infinity, -Infinity, 0.6, 1.5], advice: { high: 'adv.wristHip.high' } },
   // 兩手腕距離 ÷ 肩寬（一顆排球直徑約 21 cm ≈ 0.6 個肩寬）
-  { key: 'handGap',  label: '雙手間距',     weight: 16, band: [0.1, 0.4, 0.85, 1.5] },
+  { key: 'handGap',  weight: 16, band: [0.1, 0.4, 0.85, 1.5], advice: { low: 'adv.handGap.low', high: 'adv.handGap.high' } },
   // 左、右手肘彎曲角度（肩-肘-腕夾角，伸直為 180°）
-  { key: 'elbow',    label: '手肘角度',     weight: 18, band: [90, 150, Infinity, Infinity] },
+  { key: 'elbow',    weight: 18, band: [90, 150, Infinity, Infinity], advice: { low: 'adv.elbow.low' } },
   // 兩手腕高度差 ÷ 肩寬
-  { key: 'level',    label: '雙手等高',     weight: 11, band: [-Infinity, -Infinity, 0.1, 0.45] },
+  { key: 'level',    weight: 11, band: [-Infinity, -Infinity, 0.1, 0.45], advice: { high: 'adv.level.high' } },
   // 兩手腕中點偏離身體中線的水平距離 ÷ 肩寬
-  { key: 'center',   label: '雙手置中',     weight: 12, band: [-Infinity, -Infinity, 0.15, 0.6] },
+  { key: 'center',   weight: 12, band: [-Infinity, -Infinity, 0.15, 0.6], advice: { high: 'adv.center.high' } },
   // (手腕高度 − 手肘高度) ÷ 肩寬；正值代表手腕比手肘低
-  { key: 'wristLow', label: '手腕低於手肘', weight: 13, band: [-0.2, 0.05, Infinity, Infinity] },
+  { key: 'wristLow', weight: 13, band: [-0.2, 0.05, Infinity, Infinity], advice: { low: 'adv.wristLow.low' } },
   // 軀幹（肩中點-髖中點）與鉛直線的夾角；正面視角只能看出左右傾斜
-  { key: 'torso',    label: '軀幹直立',     weight: 5,  band: [-Infinity, -Infinity, 8, 30] },
+  { key: 'torso',    weight: 5,  band: [-Infinity, -Infinity, 8, 30], advice: { high: 'adv.torso.high' } },
 ];
 
 function bandScore(v, [zeroLo, fullLo, fullHi, zeroHi]) {
   if (v < fullLo) return v <= zeroLo ? 0 : (v - zeroLo) / (fullLo - zeroLo);
   if (v > fullHi) return v >= zeroHi ? 0 : (zeroHi - v) / (zeroHi - fullHi);
   return 1;
+}
+
+/** 量測值偏離滿分區間的方向：'low' 太小、'high' 太大、null 在滿分區間內。 */
+function bandSide(v, [, fullLo, fullHi]) {
+  return v < fullLo ? 'low' : v > fullHi ? 'high' : null;
+}
+
+/** 加權總分（0~1）。 */
+function totalScore(rules, items) {
+  return rules.reduce((s, r, i) => s + r.weight * items[i], 0) / rules.reduce((s, r) => s + r.weight, 0);
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -321,7 +491,7 @@ function measureReceive(lm, width, height, world) {
   };
 }
 
-// 有評分規則的姿勢類別（類別名稱小寫）；Spike 目前只辨識、不評分
+// 有評分規則的姿勢類別（類別名稱小寫）；Spike 目前只辨識、不評分、不給語音建議
 const SCORERS = {
   receive: { rules: RECEIVE_RULES, measure: measureReceive },
 };
@@ -331,44 +501,194 @@ const SCORERS = {
 // =====================================================================
 const $ = id => document.getElementById(id);
 const stage = $('stage'), video = $('video'), overlay = $('overlay'), ctx = overlay.getContext('2d');
-const poseEl = $('pose'), scoreEl = $('score'), hintEl = $('hint'), breakdownEl = $('breakdown');
-const switchBtn = $('switch'), statusEl = $('status'), statusText = $('statusText'), statusBtn = $('statusBtn');
+const poseEl = $('pose'), scoreEl = $('score'), hintEl = $('hint'), breakdownEl = $('breakdown'), captionEl = $('caption');
+const langBtn = $('lang'), muteBtn = $('mute'), switchBtn = $('switch');
+const statusEl = $('status'), statusText = $('statusText'), statusBtn = $('statusBtn');
 
 let meta = null, session = null, landmarker = null;
 let stream = null, facing = 'user', currentDeviceId = null, switching = false;
 let looping = false, lastVideoTime = -1, lastInferAt = 0, inferBusy = false, badSince = 0, problemShown = false;
-let votes = [], confirmed = null, smooth = null, smoothKey = null, epoch = 0, notice = '';
-let showBreakdown = true;
+let votes = [], confirmed = null, shownLabel = null, smooth = null, smoothKey = null, epoch = 0, notice = '';
+let lastSide = {}, lastScore = null, showBreakdown = true;
+let statusState = { text: 'status.loading', button: null, onClick: null };
 
-function userError(message) { return Object.assign(new Error(message), { userMessage: message }); }
+function userError(key) { return Object.assign(new Error(key), { userKey: key }); }
 
-function setStatus(text, buttonLabel, onClick) {
-  statusText.textContent = text ?? '';
-  statusBtn.hidden = !buttonLabel;
-  statusBtn.textContent = buttonLabel ?? '';
-  statusBtn.onclick = onClick ?? null;
-  statusEl.hidden = !text && !buttonLabel;
+function setStatus(textKey, buttonKey, onClick) {
+  statusState = { text: textKey ?? null, button: buttonKey ?? null, onClick: onClick ?? null };
+  renderStatus();
+}
+
+function renderStatus() {
+  const { text, button, onClick } = statusState;
+  statusText.textContent = text ? tr(text) : '';
+  statusText.hidden = !text;
+  statusBtn.textContent = button ? tr(button) : '';
+  statusBtn.hidden = !button;
+  statusBtn.onclick = onClick;
+  statusEl.hidden = !text && !button;
+}
+
+// =====================================================================
+// 語音建議與字幕
+//   cue = { kind: 'problem' | 'advice' | 'praise', id: TEXT 的 key }
+//   畫面狀態決定「現在該說什麼」，coachTick() 決定「什麼時候說」。
+// =====================================================================
+const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+let voiceOn = false;
+const coach = { cue: null, since: 0, lastAt: -Infinity, said: new Map(), busyUntil: 0, captionUntil: 0, utter: null };
+
+function setCue(cue, now) {
+  if ((cue?.id ?? null) === (coach.cue?.id ?? null)) return;
+  coach.cue = cue;
+  coach.since = now;
+}
+
+function coachTick(now) {
+  if (!captionEl.hidden && now >= coach.captionUntil) captionEl.hidden = true;
+  const cue = coach.cue;
+  if (!cue || now - coach.since < CUE_HOLD_MS || now < coach.busyUntil || now - coach.lastAt < CUE_GAP_MS) return;
+  if (now - (coach.said.get(cue.id) ?? -Infinity) < REPEAT_MS[cue.kind]) return;
+  coach.lastAt = now;
+  coach.said.set(cue.id, now);
+  const text = tr(cue.id);
+  // 位置提示已顯示在畫面中央；字幕只顯示姿勢建議與稱讚（靜音時仍會顯示）
+  if (cue.kind !== 'problem') {
+    captionEl.textContent = text;
+    captionEl.hidden = false;
+    coach.captionUntil = now + CAPTION_MS;
+  }
+  speak(text, now);
+}
+
+/** 目前語言的語音；null = 清單尚未載入，交給瀏覽器依語言自動選；undefined = 這支手機沒有此語言的語音。 */
+function pickVoice() {
+  const voices = speechSynthesis.getVoices();
+  if (!voices.length) return null;
+  const norm = v => v.lang.replace(/_/g, '-').toLowerCase();
+  for (const code of VOICE_LANGS[lang]) {
+    const v = voices.find(v => norm(v) === code);
+    if (v) return v;
+  }
+  const prefixes = lang === 'zh' ? ['zh', 'cmn'] : ['en'];
+  return voices.find(v => prefixes.some(p => norm(v).startsWith(p))) ?? undefined;
+}
+
+function speak(text, now) {
+  const voice = voiceOn && canSpeak ? pickVoice() : undefined;
+  if (voice === undefined) { coach.busyUntil = now + SILENT_BUSY_MS; return; }  // 只顯示字幕
+  const u = new SpeechSynthesisUtterance(text);
+  if (voice) u.voice = voice;
+  u.lang = voice?.lang ?? (lang === 'zh' ? 'zh-TW' : 'en-US');
+  u.rate = SPEECH_RATE;
+  const done = () => {
+    if (coach.utter !== u) return;
+    coach.utter = null;
+    coach.busyUntil = performance.now();
+  };
+  u.onend = done;
+  u.onerror = done;
+  coach.utter = u;                        // 保留參照：部分瀏覽器會提早回收而不觸發 onend
+  coach.busyUntil = now + MAX_SPEECH_MS;  // onend 沒觸發時的保險
+  if (speechSynthesis.paused) speechSynthesis.resume();
+  speechSynthesis.speak(u);
+}
+
+function stopSpeech() {
+  // 只取消建議語音；不取消「開始」時的無聲解鎖語音，以免語音沒有解鎖
+  const speakingAdvice = coach.utter !== null;
+  coach.utter = null;
+  coach.busyUntil = 0;
+  coach.captionUntil = 0;
+  captionEl.hidden = true;
+  if (canSpeak && speakingAdvice) speechSynthesis.cancel();
+}
+
+/** 在使用者點擊時先播一段無聲語音：手機瀏覽器規定第一次發聲必須來自點擊。 */
+function unlockSpeech() {
+  if (!canSpeak) return;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  } catch { /* 不支援時只顯示字幕 */ }
+}
+
+function setVoice(on) {
+  voiceOn = on && canSpeak;
+  if (voiceOn) unlockSpeech();
+  else stopSpeech();
+  updateMuteButton();
+}
+
+function updateMuteButton() {
+  muteBtn.dataset.on = voiceOn ? '1' : '0';
+  muteBtn.setAttribute('aria-pressed', String(!voiceOn));
+  muteBtn.setAttribute('aria-label', tr(voiceOn ? 'aria.mute' : 'aria.unmute'));
+}
+
+/** 依目前評分決定要說的建議：扣分最多的一項；整體夠好就稱讚。 */
+function adviceCue(rules, items, sides) {
+  rules.forEach((rule, i) => { if (sides[i]) lastSide[rule.key] = sides[i]; });
+  let worst = -1, worstLoss = 0;
+  rules.forEach((rule, i) => {
+    const loss = rule.weight * (1 - items[i]);
+    if (loss > worstLoss) { worstLoss = loss; worst = i; }
+  });
+  if (totalScore(rules, items) >= PRAISE_SCORE || worstLoss < MIN_ADVICE_LOSS) return { kind: 'praise', id: 'praise' };
+  const rule = rules[worst];
+  // 平滑後的分數仍在扣分、但這一刻剛好回到範圍內時，沿用最近一次的偏離方向
+  const id = rule.advice?.[sides[worst] ?? lastSide[rule.key]];
+  return id ? { kind: 'advice', id } : null;
+}
+
+// =====================================================================
+// 語言切換
+// =====================================================================
+function setLanguage(next) {
+  lang = next;
+  try { localStorage.setItem(LANG_KEY, lang); } catch { /* 無法記住時，下次開啟回到預設 */ }
+  stopSpeech();
+  applyLanguage();
+}
+
+function poseName(label) {
+  return label ? (TEXT[lang][`pose.${label.toLowerCase()}`] ?? label) : '—';
+}
+
+function applyLanguage() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+  document.title = tr('title');
+  langBtn.textContent = tr('lang.button');
+  langBtn.setAttribute('aria-label', tr('aria.lang'));
+  switchBtn.setAttribute('aria-label', tr('aria.switch'));
+  scoreEl.setAttribute('aria-label', tr('aria.score'));
+  updateMuteButton();
+  renderStatus();
+  poseEl.textContent = poseName(shownLabel);
+  if (lastScore) renderScore(...lastScore);
+  if (!hintEl.hidden) hintEl.textContent = tr(problemShown ? hintEl.dataset.key : notice);
 }
 
 // =====================================================================
 // 載入：分類模型（ONNX Runtime Web）與姿勢模型（MediaPipe）
 // =====================================================================
 async function loadClassifier() {
-  if (!window.ort) throw userError('無法載入 ONNX Runtime，請確認網路連線');
+  if (!window.ort) throw userError('err.ort');
   let dir = null, m = null;
   for (const d of MODEL_DIRS) {
     const res = await fetch(d + 'pose_meta.json', { cache: 'no-cache' }).catch(() => null);
     if (!res?.ok) continue;
     try { m = await res.json(); dir = d; break; } catch { /* 不是 JSON，試下一個位置 */ }
   }
-  if (!m) throw userError('找不到 pose_meta.json，請確認檔案已上傳');
+  if (!m) throw userError('err.meta');
   if (m.featureVersion !== FEATURE_VERSION || JSON.stringify(m.featureNames) !== JSON.stringify(FEATURE_NAMES)) {
-    throw userError('模型與網頁的特徵規格不一致，請重新訓練');
+    throw userError('err.spec');
   }
   ort.env.wasm.wasmPaths = ORT_BASE;
   ort.env.wasm.numThreads = 1;
-  const onnxRes = await fetch(`${dir}pose_classifier.onnx?v=${encodeURIComponent(m.createdAt ?? '')}`).catch(() => null);
-  if (!onnxRes?.ok) throw userError('找不到 pose_classifier.onnx，請確認檔案已上傳');
+  const onnxRes = await fetch(`dirposeclassifier.onnx?v={encodeURIComponent(m.createdAt ?? '')}`).catch(() => null);
+  if (!onnxRes?.ok) throw userError('err.onnx');
   const s = await ort.InferenceSession.create(new Uint8Array(await onnxRes.arrayBuffer()), { executionProviders: ['wasm'] });
   meta = m;
   session = s;
@@ -384,23 +704,23 @@ async function runClassifier(features) {
 /** 用訓練程式附的測試向量確認：網頁算出的特徵與 ONNX 機率和 Python 完全一致。 */
 async function selfTest() {
   let featErr = 0, probErr = 0;
-  for (const t of meta.selfTest ?? []) {
-    const feats = extractFeatures(t.landmarks.map(([x, y]) => ({ x, y })), t.width, t.height);
+  for (const test of meta.selfTest ?? []) {
+    const feats = extractFeatures(test.landmarks.map(([x, y]) => ({ x, y })), test.width, test.height);
     if (!feats) { featErr = Infinity; break; }
-    t.features.forEach((v, i) => { featErr = Math.max(featErr, Math.abs(feats[i] - v) / Math.max(1, Math.abs(v))); });
+    test.features.forEach((v, i) => { featErr = Math.max(featErr, Math.abs(feats[i] - v) / Math.max(1, Math.abs(v))); });
     const probs = await runClassifier(feats);
-    t.probabilities.forEach((v, i) => { probErr = Math.max(probErr, Math.abs(probs[i] - v)); });
+    test.probabilities.forEach((v, i) => { probErr = Math.max(probErr, Math.abs(probs[i] - v)); });
   }
   console.info(`[selfTest] 特徵最大誤差 ${featErr.toExponential(2)}，機率最大誤差 ${probErr.toExponential(2)}`);
   if (!(featErr < 1e-4) || !(probErr < 1e-3)) {
     session = null;
-    throw userError('特徵或模型自我檢查未通過，請重新訓練');
+    throw userError('err.selftest');
   }
 }
 
 async function loadPoseLandmarker() {
   const vision = await import(`${MP_BASE}/vision_bundle.mjs`).catch(() => null);
-  if (!vision) throw userError('無法載入 MediaPipe，請確認網路連線');
+  if (!vision) throw userError('err.mediapipe');
   const fileset = await vision.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
   const create = delegate => vision.PoseLandmarker.createFromOptions(fileset, {
     // 使用與訓練時相同的姿勢模型（記錄在 pose_meta.json）
@@ -419,12 +739,12 @@ async function loadPoseLandmarker() {
 // 攝影機：前後鏡頭切換
 // =====================================================================
 function stopCamera() {
-  stream?.getTracks().forEach(t => t.stop());
+  stream?.getTracks().forEach(track => track.stop());
   stream = null;
 }
 
 async function startCamera({ facing: wanted = 'user', deviceId } = {}) {
-  if (!navigator.mediaDevices?.getUserMedia) throw userError('需以 HTTPS 或 localhost 開啟才能使用攝影機');
+  if (!navigator.mediaDevices?.getUserMedia) throw userError('err.https');
   stopCamera();
   const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
   const constraints = deviceId
@@ -433,7 +753,7 @@ async function startCamera({ facing: wanted = 'user', deviceId } = {}) {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: constraints });
   } catch (err) {
-    throw userError(err.name === 'NotAllowedError' ? '請允許使用攝影機' : '無法開啟攝影機');
+    throw userError(err.name === 'NotAllowedError' ? 'err.denied' : 'err.camera');
   }
   const track = stream.getVideoTracks()[0];
   const settings = track.getSettings?.() ?? {};
@@ -450,7 +770,7 @@ async function startCamera({ facing: wanted = 'user', deviceId } = {}) {
   try {
     await video.play();
   } catch {
-    await new Promise(resolve => setStatus('', '開始', () => video.play().finally(resolve)));
+    await new Promise(resolve => setStatus(null, 'btn.start', () => video.play().finally(resolve)));
   }
   lastVideoTime = -1;
   resetRecognition();
@@ -476,7 +796,7 @@ async function switchCamera() {
   } catch (err) {
     console.error(err);
     try { await startCamera({ facing: previousFacing, deviceId: previousId ?? undefined }); }
-    catch (err2) { setStatus(err2.userMessage ?? '無法開啟攝影機', '重試', init); }
+    catch (err2) { setStatus(err2.userKey ?? 'err.camera', 'btn.retry', start); }
   } finally {
     switching = false;
   }
@@ -489,29 +809,34 @@ function resetRecognition() {
   epoch++;
   votes = [];
   confirmed = null;
+  shownLabel = null;
   smooth = null;
   smoothKey = null;
   notice = '';
-  poseEl.textContent = '—';
+  lastSide = {};
+  poseEl.textContent = poseName(null);
   renderScore(null);
+  setCue(null, 0);
+  stopSpeech();
 }
 
 function hintFor(missing) {
-  if (missing.some(n => /ankle|knee/.test(n))) return '請後退，讓全身入鏡';
-  if (missing.includes('nose')) return '請讓頭部入鏡';
-  if (missing.some(n => /wrist|elbow/.test(n))) return '請讓雙手清楚入鏡';
-  return '請調整位置，讓全身入鏡';
+  if (missing.some(n => /ankle|knee/.test(n))) return 'hint.back';
+  if (missing.includes('nose')) return 'hint.head';
+  if (missing.some(n => /wrist|elbow/.test(n))) return 'hint.hands';
+  return 'hint.adjust';
 }
 
 function loop() {
   requestAnimationFrame(loop);
+  const now = performance.now();
+  coachTick(now);
   if (!stream || video.readyState < 2 || video.currentTime === lastVideoTime) return;
   lastVideoTime = video.currentTime;
   const W = video.videoWidth, H = video.videoHeight;
   if (!W || !H) return;
   if (overlay.width !== W || overlay.height !== H) { overlay.width = W; overlay.height = H; }
 
-  const now = performance.now();
   let result;
   try { result = landmarker.detectForVideo(video, now); }
   catch (err) { console.error(err); return; }
@@ -520,20 +845,22 @@ function loop() {
   const missing = lm ? missingLandmarks(lm) : [];
   drawSkeleton(lm, W, H, missing);
 
-  // 必要關節不完整：提示調整距離或位置，不分類也不評分
-  const problem = !lm ? '請站到鏡頭前' : missing.length ? hintFor(missing) : '';
+  // 必要關節不完整：提示調整距離或位置（同時唸出來），不分類也不評分
+  const problem = !lm ? 'hint.noPerson' : missing.length ? hintFor(missing) : '';
   if (problem) {
     if (!badSince) badSince = now;
     if (now - badSince > HINT_DELAY_MS) {
       if (!problemShown) { problemShown = true; resetRecognition(); }
-      hintEl.textContent = problem;
+      hintEl.dataset.key = problem;
+      hintEl.textContent = tr(problem);
       hintEl.hidden = false;
+      setCue({ kind: 'problem', id: problem }, now);
     }
     return;
   }
   badSince = 0;
-  problemShown = false;
-  hintEl.textContent = notice;
+  if (problemShown) { problemShown = false; setCue(null, now); }
+  hintEl.textContent = notice ? tr(notice) : '';
   hintEl.hidden = !notice;
 
   if (!inferBusy && now - lastInferAt >= INFER_INTERVAL_MS) {
@@ -558,23 +885,42 @@ async function classify(lm, W, H, world, now) {
     confirmed = pickConfirmed();
 
     const label = confirmed == null ? null : meta.labels[confirmed];
-    poseEl.textContent = label ? (POSE_NAMES[label.toLowerCase()] ?? label) : '—';
+    if (label !== shownLabel) {
+      // 姿勢改變：停止上一個姿勢的語音
+      shownLabel = label;
+      stopSpeech();
+      setCue(null, now);
+    }
+    poseEl.textContent = poseName(label);
 
     // 步驟 2：確認類別後，才依該類別的規則計算關節角度並評分
     const scorer = label ? SCORERS[label.toLowerCase()] : null;
-    notice = scorer && !isFrontal(lm, W, H) ? '請正面面向鏡頭' : '';
-    if (!scorer || notice) { smooth = null; smoothKey = null; renderScore(null); return; }
+    notice = scorer && !isFrontal(lm, W, H) ? 'hint.front' : '';
+    if (!scorer || notice) {
+      smooth = null;
+      smoothKey = null;
+      renderScore(null);
+      setCue(notice ? { kind: 'problem', id: notice } : null, now);
+      return;
+    }
     const values = scorer.measure(lm, W, H, world);
     if (!values) return;
-    const items = scorer.rules.map(rule => {
+    const items = [], sides = [];
+    for (const rule of scorer.rules) {
       const scores = values[rule.key].map(v => bandScore(v, rule.band));
-      return scores.reduce((a, b) => a + b, 0) / scores.length;
-    });
+      items.push(scores.reduce((a, b) => a + b, 0) / scores.length);
+      // 左右兩個數值時，以偏離較多（分數較低）的一側決定方向
+      const worst = scores.indexOf(Math.min(...scores));
+      sides.push(bandSide(values[rule.key][worst], rule.band));
+    }
     smooth = (smooth && smoothKey === label)
       ? smooth.map((s, i) => s + SCORE_SMOOTHING * (items[i] - s))
       : items;
     smoothKey = label;
     renderScore(scorer.rules, smooth);
+
+    // 步驟 3：依評分結果決定語音建議
+    setCue(adviceCue(scorer.rules, smooth, sides), now);
   } catch (err) {
     console.error(err);
   } finally {
@@ -586,12 +932,12 @@ async function classify(lm, W, H, world, now) {
 function pickConfirmed() {
   const tally = new Map();
   for (const v of votes) {
-    const t = tally.get(v.cls) ?? { n: 0, sum: 0 };
-    t.n++; t.sum += v.p;
-    tally.set(v.cls, t);
+    const c = tally.get(v.cls) ?? { n: 0, sum: 0 };
+    c.n++; c.sum += v.p;
+    tally.set(v.cls, c);
   }
-  for (const [cls, t] of tally) {
-    if (t.n >= VOTE_MIN_COUNT && t.sum / t.n >= MIN_MEAN_PROB) return cls;
+  for (const [cls, c] of tally) {
+    if (c.n >= VOTE_MIN_COUNT && c.sum / c.n >= MIN_MEAN_PROB) return cls;
   }
   return null;
 }
@@ -602,27 +948,27 @@ function pickConfirmed() {
 const level = x => (x >= 0.8 ? 'good' : x >= 0.6 ? 'mid' : 'bad');
 
 function renderScore(rules, items) {
+  lastScore = rules ? [rules, items] : null;
   if (!rules) { scoreEl.hidden = true; breakdownEl.hidden = true; return; }
-  const totalWeight = rules.reduce((s, r) => s + r.weight, 0);
-  const total = rules.reduce((s, r, i) => s + r.weight * items[i], 0) / totalWeight;
+  const total = totalScore(rules, items);
   scoreEl.textContent = Math.round(total * 100);
   scoreEl.dataset.level = level(total);
   scoreEl.hidden = false;
 
   if (breakdownEl.childElementCount !== rules.length) {
-    breakdownEl.replaceChildren(...rules.map(rule => {
+    breakdownEl.replaceChildren(...rules.map(() => {
       const li = document.createElement('li');
       li.innerHTML = '<span class="name"></span><span class="bar"><i></i></span><span class="pts"></span>';
-      li.querySelector('.name').textContent = rule.label;
       return li;
     }));
   }
   rules.forEach((rule, i) => {
     const li = breakdownEl.children[i];
     const bar = li.querySelector('.bar');
+    li.querySelector('.name').textContent = tr(`item.${rule.key}`);
     bar.dataset.level = level(items[i]);
     bar.firstElementChild.style.width = `${Math.round(items[i] * 100)}%`;
-    li.querySelector('.pts').textContent = `${Math.round(items[i] * rule.weight)}/${rule.weight}`;
+    li.querySelector('.pts').textContent = `Math.round(items[i]*rule.weight)/{rule.weight}`;
   });
   breakdownEl.hidden = !showBreakdown;
 }
@@ -662,38 +1008,64 @@ function drawSkeleton(lm, W, H, missing) {
 }
 
 // =====================================================================
-// 啟動
+// 啟動：先載入模型，再由「開始」按鈕開啟攝影機與語音
 // =====================================================================
-async function init() {
+async function boot() {
   try {
-    if (!session) { setStatus('載入模型…'); await loadClassifier(); }
-    if (!landmarker) { setStatus('載入模型…'); await loadPoseLandmarker(); }
-    setStatus('啟動攝影機…');
+    if (!session) { setStatus('status.loadingModel'); await loadClassifier(); }
+    if (!landmarker) { setStatus('status.loadingModel'); await loadPoseLandmarker(); }
+    setStatus(null, 'btn.start', start);
+  } catch (err) {
+    console.error(err);
+    setStatus(err.userKey ?? 'err.generic', 'btn.retry', boot);
+  }
+}
+
+/** 「開始」按鈕：這次點擊同時開啟語音（瀏覽器要求點擊後才能發聲）與攝影機。 */
+function start() {
+  setVoice(true);
+  muteBtn.hidden = !canSpeak;
+  return runCamera();
+}
+
+async function runCamera() {
+  try {
+    setStatus('status.camera');
     await startCamera({ facing });
-    setStatus('');
+    setStatus(null);
     navigator.wakeLock?.request('screen').catch(() => {});
     if (!looping) { looping = true; requestAnimationFrame(loop); }
   } catch (err) {
     console.error(err);
-    setStatus(err.userMessage ?? '發生錯誤，請重新整理', '重試', init);
+    setStatus(err.userKey ?? 'err.generic', 'btn.retry', start);
   }
 }
 
+langBtn.addEventListener('click', () => setLanguage(lang === 'zh' ? 'en' : 'zh'));
+muteBtn.addEventListener('click', () => setVoice(!voiceOn));
 switchBtn.addEventListener('click', switchCamera);
 scoreEl.addEventListener('click', () => { showBreakdown = !showBreakdown; breakdownEl.hidden = !showBreakdown; });
 
-// 從背景回到前景：攝影機若被系統關閉則重新開啟
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !landmarker || !statusEl.hidden) return;
+  // 切到背景：停止說話
+  if (document.visibilityState !== 'visible') { stopSpeech(); return; }
+  // 回到前景：攝影機若被系統關閉則重新開啟
+  if (!landmarker || !stream || !statusEl.hidden) return;
   navigator.wakeLock?.request('screen').catch(() => {});
-  const track = stream?.getVideoTracks()[0];
-  if (!track || track.readyState === 'ended') init();
+  const track = stream.getVideoTracks()[0];
+  if (!track || track.readyState === 'ended') runCamera();
 });
 
 // 供開發時在主控台檢查用
-window.poseApp = { extractFeatures, runClassifier, measureReceive, isFrontal, bandScore, RECEIVE_RULES, get meta() { return meta; } };
+window.poseApp = {
+  extractFeatures, runClassifier, measureReceive, isFrontal, bandScore, RECEIVE_RULES, TEXT,
+  setLanguage, setVoice, get meta() { return meta; }, get lang() { return lang; }, get coach() { return coach; },
+};
 
-init();
+if (canSpeak) speechSynthesis.getVoices();  // 提早載入語音清單
+applyLanguage();
+boot();
 </script>
 </body>
 </html>
+
